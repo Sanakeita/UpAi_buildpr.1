@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import tempfile
@@ -272,19 +273,54 @@ def read_media(item: dict) -> bytes:
     return download_object(item["path"])
 
 
-def media_list(user_id: str) -> list[dict]:
+def encode_stable_cursor(created_at: float, item_id: str) -> str:
+    stamp = float(created_at)
+    identifier = str(item_id)
+    if not math.isfinite(stamp) or len(identifier) > 128:
+        raise ValueError("Invalid media cursor values.")
+    uuid.UUID(identifier)
+    payload = json.dumps({"created_at": stamp, "id": identifier}, separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(payload).decode().rstrip("=")
+
+
+def decode_stable_cursor(cursor: str) -> tuple[float, str]:
+    if not cursor or len(cursor) > 512:
+        raise ValueError("Invalid media cursor.")
+    try:
+        encoded = cursor.encode("ascii")
+        payload = base64.b64decode(encoded + b"=" * (-len(encoded) % 4), altchars=b"-_", validate=True)
+        value = json.loads(payload)
+        stamp = float(value["created_at"])
+        identifier = str(value["id"])
+        if not math.isfinite(stamp) or len(identifier) > 128:
+            raise ValueError("Invalid media cursor values.")
+        uuid.UUID(identifier)
+        return stamp, identifier
+    except (KeyError, TypeError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError("Invalid media cursor.") from exc
+
+
+def media_list(user_id: str, *, limit: int = 100, cursor: str | None = None) -> tuple[list[dict], str | None]:
     from contextlib import closing
 
+    if isinstance(limit, bool) or not 1 <= limit <= 200:
+        raise ValueError("Media page size must be between 1 and 200.")
+    cursor_values = decode_stable_cursor(cursor) if cursor is not None else None
+    cursor_filter = " AND (m.created_at,m.id) < (?,?)" if cursor_values else ""
+    params: tuple = (user_id, *(cursor_values or ()), limit + 1)
     with closing(connect()) as db:
         rows = db.execute(
-            "SELECT m.id,m.file_name,m.mime_type,m.byte_size,m.duration_seconds,m.created_at,m.job_id,"
+            "SELECT m.id,m.file_name,m.mime_type,m.byte_size,m.duration_seconds,m.created_at,m.job_id,m.path,"
             "COALESCE(j.provider='luma' AND j.state='completed' AND j.remote_id ~* "
             "'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',false) AS luma_extendable "
             "FROM media m LEFT JOIN jobs j ON j.id=m.job_id AND j.user_id=m.user_id "
-            "WHERE m.user_id=? ORDER BY m.created_at DESC LIMIT 500",
-            (user_id,),
+            f"WHERE m.user_id=?{cursor_filter} ORDER BY m.created_at DESC,m.id DESC LIMIT ?",
+            params,
         ).fetchall()
-    return [dict(row) for row in rows]
+    has_more = len(rows) > limit
+    items = [dict(row) for row in rows[:limit]]
+    next_cursor = encode_stable_cursor(items[-1]["created_at"], items[-1]["id"]) if has_more and items else None
+    return items, next_cursor
 
 
 def update_media_duration(user_id: str, media_id: str, duration_seconds: float) -> None:

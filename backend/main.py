@@ -31,7 +31,7 @@ from .providers.base import ProviderError
 from .providers.registry import capabilities
 from .queue import jobs
 from .schemas import AdminCreditAdjustment, AdminRoleUpdate, AssemblyRequest, AudioRequest, AvatarVideoRequest, GenerationRequest, MediaEditRequest, ProjectInput, SubtitleRequest, UserSettings, VoiceProfileRequest
-from .storage import connect, create_signed_url, download_object, initialize, media_for_job_owner, media_for_owner, media_list, new_id, pending_artifacts_for_job_owner, read_media, row_dict, save_upload, update_media_duration, validate_media_token
+from .storage import connect, create_signed_url, decode_stable_cursor, download_object, encode_stable_cursor, initialize, media_for_job_owner, media_for_owner, media_list, new_id, pending_artifacts_for_job_owner, read_media, row_dict, save_upload, update_media_duration, validate_media_token
 
 
 @asynccontextmanager
@@ -275,12 +275,18 @@ async def upload_media(user_id: User, file: UploadFile = File(...), project_id: 
 
 
 @app.get("/api/media")
-async def get_media(user_id: User):
-    items = media_list(user_id)
+async def get_media(
+    user_id: User,
+    cursor: str | None = Query(default=None, max_length=512),
+    limit: int = Query(default=100, ge=1, le=200),
+):
+    try:
+        items, next_cursor = media_list(user_id, limit=limit, cursor=cursor)
+    except ValueError as exc:
+        raise HTTPException(400, "Curseur de bibliothèque invalide.") from exc
     for item in items:
-        media = media_for_owner(user_id, item["id"])
-        item["download_url"] = create_signed_url(media["path"]) if media else None
-    return items
+        item["download_url"] = create_signed_url(item.pop("path"))
+    return {"items": items, "next_cursor": next_cursor}
 
 
 @app.get("/api/media/{media_id}")
@@ -647,10 +653,27 @@ async def job_events(job_id: str, user_id: User):
 
 
 @app.get("/api/projects")
-async def list_projects(user_id: User):
+async def list_projects(
+    user_id: User,
+    cursor: str | None = Query(default=None, max_length=512),
+    limit: int = Query(default=50, ge=1, le=100),
+):
+    try:
+        cursor_values = decode_stable_cursor(cursor) if cursor is not None else None
+    except ValueError as exc:
+        raise HTTPException(400, "Curseur de projets invalide.") from exc
+    cursor_filter = " AND (EXTRACT(EPOCH FROM updated_at),id) < (?,?::uuid)" if cursor_values else ""
+    params: tuple = (user_id, *(cursor_values or ()), limit + 1)
     with closing(connect()) as db:
-        rows = db.execute("SELECT id,title AS name,document,revision AS version,EXTRACT(EPOCH FROM updated_at) AS updated_at FROM public.projects WHERE user_id=?::uuid ORDER BY updated_at DESC LIMIT 100", (user_id,)).fetchall()
-    return [dict(row) for row in rows]
+        rows = db.execute(
+            "SELECT id,title AS name,document,revision AS version,EXTRACT(EPOCH FROM updated_at) AS updated_at "
+            f"FROM public.projects WHERE user_id=?::uuid{cursor_filter} ORDER BY updated_at DESC,id DESC LIMIT ?",
+            params,
+        ).fetchall()
+    has_more = len(rows) > limit
+    items = [dict(row) for row in rows[:limit]]
+    next_cursor = encode_stable_cursor(items[-1]["updated_at"], items[-1]["id"]) if has_more and items else None
+    return {"items": items, "next_cursor": next_cursor}
 
 
 @app.post("/api/projects")
