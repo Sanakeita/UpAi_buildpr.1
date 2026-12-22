@@ -1,0 +1,1 @@
+CREATE TABLE public.admin_bootstrap (id text PRIMARY KEY, user_id uuid, email text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()); GRANT ALL ON public.admin_bootstrap TO service_role; ALTER TABLE public.admin_bootstrap ENABLE ROW LEVEL SECURITY;

@@ -1,0 +1,25 @@
+services:
+  voicestudio:
+    image: ghcr.io/debpalash/voicestudio:0.6.2-beta.1
+    container_name: upai-voicestudio
+    profiles: [audio]
+    ports:
+      - "127.0.0.1:3900:3900"
+    volumes:
+      - upai-voicestudio-data:/app/omnivoice_data
+    environment:
+      HF_HOME: /app/omnivoice_data/huggingface
+      OMNIVOICE_DATA_DIR: /app/omnivoice_data
+      OMNIVOICE_SERVER_MODE: "1"
+      OMNIVOICE_API_KEY: ${OMNIVOICE_API_KEY:?Définissez OMNIVOICE_API_KEY dans .env}
+      OMNIVOICE_ANALYTICS_DISABLED: "1"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:3900/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+    restart: unless-stopped
+
+volumes:
+  upai-voicestudio-data:
