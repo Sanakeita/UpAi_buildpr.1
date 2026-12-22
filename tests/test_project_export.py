@@ -61,7 +61,7 @@ class ProjectExportTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_export_contains_project_document_and_referenced_media_bytes(self):
         document = {
-            "shots": [{"prompt": "Camera move"}],
+            "shots": [{"act": "Act 1", "sequence": "Sequence 2", "scene": "Scene 3", "prompt": "Camera move"}],
             "clips": [{"clipId": "clip-1", "mediaId": self.media_id}],
             "lockedAssets": [self.media_id],
             "mix": {"music": 0.7},
