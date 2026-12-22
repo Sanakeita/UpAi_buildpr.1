@@ -30,8 +30,9 @@ from .moderation import ModerationError, moderate_image, moderate_text, validate
 from .providers.base import ProviderError
 from .providers.registry import capabilities
 from .queue import jobs
-from .schemas import AdminCreditAdjustment, AdminRoleUpdate, AssemblyRequest, AudioRequest, AvatarVideoRequest, GenerationRequest, MediaEditRequest, ProjectInput, SubtitleRequest, UserSettings, VoiceProfileRequest
+from .schemas import AdminCreditAdjustment, AdminRoleUpdate, AssemblyRequest, AudioRequest, AvatarVideoRequest, GenerationRequest, MediaEditRequest, ProjectInput, StoryboardRequest, SubtitleRequest, UserSettings, VoiceProfileRequest
 from .storage import connect, create_signed_url, decode_stable_cursor, download_object, encode_stable_cursor, initialize, media_for_job_owner, media_for_owner, media_list, new_id, pending_artifacts_for_job_owner, read_media, row_dict, save_upload, update_media_duration, validate_media_token
+from .storyboard import StoryboardBlocked, StoryboardProviderError, StoryboardUnavailable, generate_storyboard
 
 
 @asynccontextmanager
@@ -86,7 +87,7 @@ async def public_config():
     cloud_ready = all((settings.supabase_url, settings.supabase_anon_key, settings.supabase_service_role_key, settings.database_url))
     voice_configured = bool(settings.voicestudio_url and settings.omnivoice_api_key)
     runway_configured = bool(settings.runway_api_key)
-    return {"app": "UPAI", "supabase_url": settings.supabase_url, "supabase_anon_key": settings.supabase_anon_key, "cloud_configured": cloud_ready, "daily_credits": settings.daily_credits, "credit_pack_credits_per_usd": credits.PACK_CREDITS_PER_USD, "credit_pack_amounts_usd": credits.PACK_AMOUNTS_USD, "edit_credit_cost": settings.edit_credit_cost, "ffmpeg_configured": ffmpeg_ready, "ffprobe_configured": ffprobe_ready, "providers": capabilities(), "voice_configured": voice_configured, "voice_profiles_configured": voice_configured or runway_configured, "runway_audio_configured": bool(settings.runway_api_key and settings.runway_audio_config), "runway_voice_configured": runway_configured, "public_media_enabled": bool(settings.public_url and settings.media_signing_key), "video_credit_cost_per_5s": settings.video_credit_cost_per_5s, "voice_credit_cost": settings.voice_credit_cost, "edit_credit_cost": settings.edit_credit_cost}
+    return {"app": "UPAI", "supabase_url": settings.supabase_url, "supabase_anon_key": settings.supabase_anon_key, "cloud_configured": cloud_ready, "daily_credits": settings.daily_credits, "credit_pack_credits_per_usd": credits.PACK_CREDITS_PER_USD, "credit_pack_amounts_usd": credits.PACK_AMOUNTS_USD, "edit_credit_cost": settings.edit_credit_cost, "ffmpeg_configured": ffmpeg_ready, "ffprobe_configured": ffprobe_ready, "providers": capabilities(), "voice_configured": voice_configured, "voice_profiles_configured": voice_configured or runway_configured, "runway_audio_configured": bool(settings.runway_api_key and settings.runway_audio_config), "runway_voice_configured": runway_configured, "storyboard_configured": bool(settings.openai_api_key and settings.storyboard_model and settings.moderation_url), "public_media_enabled": bool(settings.public_url and settings.media_signing_key), "video_credit_cost_per_5s": settings.video_credit_cost_per_5s, "voice_credit_cost": settings.voice_credit_cost, "edit_credit_cost": settings.edit_credit_cost}
 
 
 @app.get("/api/credits")
@@ -105,6 +106,22 @@ async def quote_credit_pack(amount_usd: int = Query(ge=5, le=200)):
 @app.get("/api/providers")
 async def get_providers(_user_id: User):
     return capabilities()
+
+
+@app.post("/api/storyboard")
+async def create_storyboard(request: StoryboardRequest, user_id: User):
+    _verify_project_owner(user_id, request.project_id)
+    try:
+        shots = await generate_storyboard(request)
+    except ModerationError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except StoryboardBlocked as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except StoryboardUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except StoryboardProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return {"shots": shots}
 
 
 async def _admin_auth_users(page: int) -> tuple[list[dict], int, bool]:

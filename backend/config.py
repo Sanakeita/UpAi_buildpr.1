@@ -48,6 +48,8 @@ class Settings:
     google_output_uri: str = os.getenv("GOOGLE_VIDEO_OUTPUT_URI", "")
     luma_api_key: str = os.getenv("LUMA_AGENTS_API_KEY", "")
     luma_base_url: str = os.getenv("LUMA_BASE_URL", "https://agents.lumalabs.ai/v1").rstrip("/")
+    openai_api_key: str = os.getenv("OPENAI_API_KEY", "").strip()
+    storyboard_model: str = os.getenv("UPAI_STORYBOARD_MODEL", "gpt-6.3-astra").strip()
     voicestudio_url: str = os.getenv("VOICESTUDIO_URL", "").rstrip("/")
     omnivoice_api_key: str = os.getenv("OMNIVOICE_API_KEY", "")
     voicestudio_translate_provider: str = os.getenv("VOICESTUDIO_TRANSLATE_PROVIDER", "").strip().lower()

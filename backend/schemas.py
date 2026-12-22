@@ -109,6 +109,14 @@ class AvatarVideoRequest(BaseModel):
         return self
 
 
+class StoryboardRequest(BaseModel):
+    project_id: str = Field(min_length=1, max_length=80)
+    script: str = Field(min_length=30, max_length=12000)
+    continuity: str = Field(default="", max_length=2000)
+    language: Literal["fr", "en", "ar"] = "fr"
+    max_shots: int = Field(default=6, ge=2, le=12)
+
+
 class ProjectInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     document: dict = Field(default_factory=dict)
