@@ -39,7 +39,7 @@ La bibliothèque média avance par pages de 100 éléments et les projets par pa
 
 La migration `0012_upai_memory_registry.sql` ajoute le registre privé des assets, versions, profils et droits. Les routes authentifiées `/api/memory/assets`, `/api/memory/search`, `/api/memory/reuse/evaluate` et `/api/memory/assets/{id}` indexent, recherchent, évaluent et révoquent des ressources du propriétaire courant. Un droit réutilisable doit être fourni explicitement avec `rights.grant_reference`; son état par défaut est inconnu. Les évaluations exactes demandent une empreinte identique. L’adaptation reste une proposition, et le calcul n’est jamais déclaré exécuté sans Runtime partenaire. Le détail de conception, les critères P0 et les phases d’intégration se trouvent dans [docs/memory-reuse-architecture.md](docs/memory-reuse-architecture.md).
 
-L’authentification reprend les modes connexion et inscription du package joint et ajoute l’affichage du mot de passe et la demande de lien de récupération Supabase. Les visuels du récit sont locaux; les polices restent celles de l’application UPAI.
+L’authentification reprend les modes connexion, inscription et récupération du package joint dans une mise en page image et formulaire sur ordinateur, adaptée au mobile. Elle ajoute l’affichage du mot de passe et l’envoi d’un lien Supabase. Les visuels du récit sont locaux; les polices Archivo et Barlow Condensed restent celles de l’application UPAI.
 
 Le choix de variantes lance une tâche réservée par variante. Le coût affiché couvre l’ensemble; lorsqu’un modèle accepte le seed, sa valeur augmente d’une unité pour chaque variante suivante.
 

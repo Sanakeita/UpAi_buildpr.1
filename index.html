@@ -102,6 +102,36 @@
     .auth-panel .action{border-radius:10px}
     @media(max-width:850px){.intro{gap:12px;padding-bottom:22px}.intro-copy h1{max-width:10ch}.intro-visual{min-height:45svh;max-height:620px;border-radius:20px}.story{border-radius:22px 22px 0 0}.story-inner{gap:0;padding:0}.story-photo-wrap{height:34svh;min-height:240px;padding:0}.story-photo{height:100%;border-radius:0}.story-photo-credit{right:14px;bottom:14px}.story-copy article{min-height:62svh;padding:8vh 8vw}.story-inline-image{height:clamp(150px,24vh,260px);border-radius:0}.story-inline-visual{border-radius:14px}}
     @media(max-width:520px){.intro{gap:4px;padding-inline:16px}.intro-copy h1{font-size:clamp(52px,16vw,74px)}.intro-visual{min-height:38svh;border-radius:16px}.story-copy article{min-height:58svh;padding:7vh 20px}.story-inline-image{height:190px}.credits-band{padding:70px 20px}.credit-math{gap:10px}.auth-panel{padding:22px}}
+    .auth-layout{grid-template-columns:minmax(0,1.04fr) minmax(400px,.96fr);place-items:stretch;padding:0;overflow:auto}
+    .auth-visual{position:relative;min-height:100svh;overflow:hidden;background:#171b1b;color:#f2f4f4}
+    .auth-visual-image{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center}
+    .auth-visual::after{position:absolute;inset:0;content:"";background:rgba(18,22,22,.42)}
+    .auth-visual-copy{position:relative;z-index:1;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(28px,5vw,76px)}
+    .auth-brand{color:#fff}
+    .auth-visual-copy h2{max-width:9ch;margin:0 0 16px;font:600 clamp(48px,6vw,82px)/.9 var(--display)}
+    .auth-visual-copy p{max-width:38ch;color:#eef0f0;font-size:15px;line-height:1.75}
+    .auth-visual-caption{font-size:11px;color:#f2f4f4}
+    .auth-panel{width:100%;max-width:none;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:clamp(30px,7vw,110px);border:0;border-radius:0;background:var(--paper)}
+    .auth-mobile-brand{display:none}
+    .auth-form-heading{margin-bottom:22px}
+    .auth-kicker{display:block;margin-bottom:14px;color:var(--signal);font:600 14px var(--display);letter-spacing:.12em}
+    .auth-panel h1{font-size:clamp(42px,5vw,58px);margin:0 0 6px}
+    .auth-panel p{max-width:42ch}
+    .auth-panel .field{margin:14px 0}
+    .auth-panel .field input{min-height:48px;border:1px solid #9ca6a6;background:#fff;border-radius:10px;padding:12px 14px}
+    .auth-panel .field input::placeholder{color:#758080}
+    .auth-password-row{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:14px}
+    .auth-password-row label{grid-column:1/-1}
+    .auth-password-row input{grid-column:1;grid-row:2}
+    .auth-password-row button{grid-column:2;grid-row:2;white-space:nowrap}
+    .auth-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:12px}
+    .auth-actions .action{grid-column:1/-1;min-height:50px;border-radius:10px}
+    .auth-actions .text-button{text-align:left;justify-self:start}
+    .auth-cancel{grid-column:1/-1}
+    .auth-privacy{margin-top:28px;font-size:11px!important;color:var(--muted)}
+    .auth-privacy a{text-underline-offset:3px}
+    @media(max-width:850px){.auth-layout{display:block;padding:0}.auth-visual{display:none}.auth-panel{min-height:100svh;max-width:560px;margin:auto;padding:30px clamp(22px,7vw,64px);border-radius:0}.auth-mobile-brand{display:flex;margin-bottom:50px}.auth-form-heading{margin-bottom:18px}}
+    @media(max-width:520px){.auth-panel{padding:24px 20px}.auth-mobile-brand{margin-bottom:40px}.auth-actions{grid-template-columns:1fr}.auth-actions .text-button,.auth-cancel{grid-column:1}.auth-panel h1{font-size:44px}}
   </style>
 </head>
 <body>
@@ -155,15 +185,24 @@
     <p><a href="/" data-i18n="privacyBack">Retour à UPAI</a></p>
   </main>
 
-  <section id="auth-view" class="auth-view hidden" aria-label="Connexion UPAI">
+  <section id="auth-view" class="auth-view auth-layout hidden" aria-label="Connexion UPAI">
+    <aside class="auth-visual" aria-label="UPAI studio">
+      <img class="auth-visual-image" src="/assets/story/i5.jpg" alt="Habitacle d’une voiture classique, image du package source UPAI">
+      <div class="auth-visual-copy">
+        <a class="wordmark auth-brand" href="#top" aria-label="UPAI accueil"><img src="/assets/upai-logo.png" alt="UPAI"><span>UPAI</span></a>
+        <div><h2 data-i18n="landingTitle">Studio vidéo UPAI</h2><p data-i18n="landingText">Préparez des plans vidéo, les voix et la musique d’un projet au même endroit. Gardez les prompts, références et versions avec le montage.</p></div>
+        <span class="auth-visual-caption">UPAI Studio</span>
+      </div>
+    </aside>
     <form id="auth-form" class="auth-panel">
-      <a class="wordmark" href="#top" aria-label="UPAI accueil"><img src="/assets/upai-logo.png" alt="UPAI"></a>
-      <h1 id="auth-heading" data-i18n="authTitle">Connexion</h1><p id="auth-description" data-i18n="authText">Connectez-vous à votre espace UPAI.</p>
-      <div class="field hidden" id="auth-name-field"><label for="auth-name">Nom</label><input type="text" id="auth-name" autocomplete="name" maxlength="80"></div>
-      <div class="field"><label for="auth-email" data-i18n="email">Adresse email</label><input type="email" id="auth-email" autocomplete="email" required></div>
-      <div class="field auth-password-row" id="auth-password-field"><label for="auth-password" data-i18n="password">Mot de passe</label><input type="password" id="auth-password" autocomplete="current-password" required minlength="8"><button class="text-button" id="auth-password-toggle" type="button" aria-pressed="false">Afficher</button></div>
+      <a class="wordmark auth-mobile-brand" href="#top" aria-label="UPAI accueil"><img src="/assets/upai-logo.png" alt="UPAI"><span>UPAI</span></a>
+      <div class="auth-form-heading"><span class="auth-kicker">UPAI</span><h1 id="auth-heading" data-i18n="authTitle">Connexion</h1><p id="auth-description" data-i18n="authText">Connectez-vous à votre espace UPAI.</p></div>
+      <div class="field hidden" id="auth-name-field"><label for="auth-name">Nom de créateur</label><input type="text" id="auth-name" autocomplete="name" maxlength="80"></div>
+      <div class="field"><label for="auth-email" data-i18n="email">Adresse email</label><input type="email" id="auth-email" autocomplete="email" required placeholder="nom@exemple.com"></div>
+      <div class="field auth-password-row" id="auth-password-field"><label for="auth-password" data-i18n="password">Mot de passe</label><input type="password" id="auth-password" autocomplete="current-password" required minlength="8" placeholder="8 caractères minimum"><button class="text-button" id="auth-password-toggle" type="button" aria-pressed="false">Afficher</button></div>
       <p id="auth-message" class="auth-message" aria-live="polite"></p>
-      <div class="auth-actions"><button class="action" id="auth-submit" type="submit" data-i18n="signIn">Se connecter</button><button class="text-button" id="auth-signup" type="button" data-i18n="createAccount">Créer un compte</button><button class="text-button" id="auth-forgot" type="button">Mot de passe oublié</button><button class="text-button hidden" id="auth-back" type="button">Retour à la connexion</button><button class="text-button" id="auth-cancel" type="button" data-i18n="cancel">Fermer</button></div>
+      <div class="auth-actions"><button class="action" id="auth-submit" type="submit" data-i18n="signIn">Se connecter</button><button class="text-button" id="auth-signup" type="button" data-i18n="createAccount">Créer un compte</button><button class="text-button" id="auth-forgot" type="button">Mot de passe oublié</button><button class="text-button hidden" id="auth-back" type="button">Retour à la connexion</button><button class="text-button auth-cancel" id="auth-cancel" type="button" data-i18n="cancel">Retour</button></div>
+      <p class="auth-privacy">Les informations de compte sont traitées par UPAI. <a href="/confidentialite" target="_blank" rel="noreferrer" data-i18n="privacyTitle">Politique de confidentialité</a></p>
     </form>
   </section>
 
