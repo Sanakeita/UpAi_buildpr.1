@@ -54,6 +54,59 @@ class KlingProvider(VideoProvider):
         self.headers = {"Authorization": f"Bearer {settings.kling_api_key}"}
 
     async def submit(self, request: dict) -> RemoteTask:
+        has_motion_mask = bool(request.get("dynamic_mask_url") or request.get("static_mask_url") or request.get("motion_trajectory"))
+        if has_motion_mask:
+            if settings.kling_image_model != "kling-v1":
+                raise ProviderError("Configure KLING_IMAGE_MODEL=kling-v1 pour utiliser le pinceau Kling.", "failed")
+            if request["mode"] != "image-to-video" or request.get("duration") != 5 or not request.get("start_image_url"):
+                raise ProviderError("Le pinceau Kling demande une image de départ et une vidéo de 5 secondes.", "failed")
+            if request.get("end_image_url") or request.get("reference_urls"):
+                raise ProviderError("Le pinceau Kling ne peut pas être combiné aux images de fin ou références.", "failed")
+            if request.get("seed") is not None:
+                raise ProviderError("Le pinceau Kling V1 ne prend pas en charge le seed.", "failed")
+            width, height = request.get("motion_source_width"), request.get("motion_source_height")
+            if not isinstance(width, int) or not isinstance(height, int) or width < 1 or height < 1:
+                raise ProviderError("Les dimensions de l’image source sont invalides.", "failed")
+            body = {
+                "model_name": "kling-v1",
+                "image": request["start_image_url"],
+                "prompt": request["prompt"] + f"\nCamera: {request.get('camera', 'static')}; framing: {request.get('framing', 'wide')}; focal length: {request.get('focal_length', 50)} mm; motion strength: {request.get('motion_strength', 50)}%.",
+                "negative_prompt": request.get("negative_prompt", ""),
+                "duration": "5",
+                "mode": "std" if request.get("resolution") == "720p" else "pro",
+                "sound": "off",
+            }
+            if request.get("dynamic_mask_url"):
+                trajectory = request.get("motion_trajectory") or []
+                if not 2 <= len(trajectory) <= 77:
+                    raise ProviderError("La trajectoire dynamique doit contenir entre 2 et 77 points.", "failed")
+                body["dynamic_masks"] = [{
+                    "mask": request["dynamic_mask_url"],
+                    "trajectories": [
+                        {"x": round(float(point["x"]) * (width - 1)), "y": round(float(point["y"]) * (height - 1))}
+                        for point in trajectory
+                    ],
+                }]
+            elif request.get("motion_trajectory"):
+                raise ProviderError("Une trajectoire nécessite un masque dynamique.", "failed")
+            if request.get("static_mask_url"):
+                body["static_mask"] = request["static_mask_url"]
+            if not body.get("dynamic_masks") and not body.get("static_mask"):
+                raise ProviderError("Ajoutez un masque dynamique ou fixe.", "failed")
+            try:
+                async with httpx.AsyncClient(timeout=30) as client:
+                    response = await client.post(f"{self.base}/v1/videos/image2video", headers=self.headers, json=body)
+            except httpx.HTTPError as exc:
+                raise ProviderError("Connexion Kling interrompue avant la confirmation de la tâche.", "unknown") from exc
+            if response.status_code >= 400:
+                outcome = "failed" if 400 <= response.status_code < 500 else "unknown"
+                raise ProviderError(f"Kling a refusé la tâche ({response.status_code}).", outcome)
+            data = response.json().get("data", {})
+            task_id = data.get("task_id") or data.get("id")
+            if not task_id:
+                raise ProviderError("Kling n’a pas renvoyé d’identifiant de tâche.", "unknown")
+            return RemoteTask(f"kling-v1:{task_id}")
+
         prompt = request["prompt"]
         if request["mode"] in {"video-to-video", "video-edit"} and request.get("source_video_url"):
             prompt = "Edit @source_video. " + prompt
@@ -127,9 +180,17 @@ class KlingProvider(VideoProvider):
         return RemoteTask(str(task_id))
 
     async def poll(self, remote_id: str) -> RemoteStatus:
+        is_legacy = remote_id.startswith("kling-v1:")
+        if is_legacy:
+            task_id = remote_id.removeprefix("kling-v1:")
+            url = f"{self.base}/v1/videos/image2video/{task_id}"
+            params = None
+        else:
+            url = f"{self.base}/tasks"
+            params = {"task_ids": remote_id}
         try:
             async with httpx.AsyncClient(timeout=20) as client:
-                response = await client.get(f"{self.base}/tasks", params={"task_ids": remote_id}, headers=self.headers)
+                response = await client.get(url, params=params, headers=self.headers)
         except httpx.HTTPError as exc:
             raise ProviderError("L’état de la tâche Kling n’a pas pu être vérifié.", "unknown") from exc
         if response.status_code >= 500:

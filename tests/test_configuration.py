@@ -26,6 +26,38 @@ class ConfigurationTests(unittest.TestCase):
 
         self.assertEqual(referenced - documented, set())
 
+    def test_voice_service_source_is_bundled_and_compose_builds_it(self) -> None:
+        source = ROOT / "vendor" / "voicestudio-source"
+        for relative in (
+            "deploy/Dockerfile",
+            "deploy/torch-constraints.txt",
+            "deploy/uv-overrides.txt",
+            "deploy/security-constraints.txt",
+            "deploy/security_floors.py",
+            "backend/main.py",
+            "electron/package.json",
+            "vendor/wheels",
+            "LICENSE",
+            "LICENSE-NOTICE.md",
+        ):
+            self.assertTrue((source / relative).exists(), relative)
+
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("context: ./vendor/voicestudio-source", compose)
+        self.assertIn("dockerfile: deploy/Dockerfile", compose)
+        self.assertIn("image: upai/voicestudio:0.6.2-beta.1", compose)
+
+    def test_supplied_audiogpt_source_is_present_but_not_in_default_runtime(self) -> None:
+        source = ROOT / "vendor" / "audiogpt-source"
+        self.assertTrue((source / "audio-chatgpt.py").is_file())
+        self.assertEqual((source / "LICENSE").stat().st_size, 0)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("vendor/audiogpt-source", readme)
+        self.assertIn("public sharing enabled", " ".join(notices.split()))
+        self.assertNotIn("audiogpt", compose.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

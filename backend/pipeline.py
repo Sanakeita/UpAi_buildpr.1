@@ -435,6 +435,8 @@ async def _video(job: dict, request: dict) -> None:
     request["end_image_url"] = _input_url(job["user_id"], request.get("end_media_id"))
     request["source_video_url"] = _input_url(job["user_id"], request.get("source_media_id"))
     request["mask_url"] = _input_url(job["user_id"], request.get("mask_media_id"))
+    request["dynamic_mask_url"] = _input_url(job["user_id"], request.get("dynamic_mask_media_id"))
+    request["static_mask_url"] = _input_url(job["user_id"], request.get("static_mask_media_id"))
     request["character_media_url"] = _input_url(job["user_id"], request.get("character_media_id"))
     request["character_media_type"] = None
     source_duration_seconds = None
@@ -480,7 +482,7 @@ async def _video(job: dict, request: dict) -> None:
             raise ProviderError(f"La vidéo de mouvement doit durer entre 3 et {maximum} secondes pour cette orientation.", "failed")
     if request.get("prompt", "").strip():
         await moderate_text(request["prompt"] + "\n" + request.get("negative_prompt", ""))
-    image_ids = [request.get("start_media_id"), request.get("end_media_id"), request.get("mask_media_id"), request.get("character_media_id"), *request.get("reference_media_ids", [])]
+    image_ids = [request.get("start_media_id"), request.get("end_media_id"), request.get("mask_media_id"), request.get("dynamic_mask_media_id"), request.get("static_mask_media_id"), request.get("character_media_id"), *request.get("reference_media_ids", [])]
     from pathlib import Path
     from .moderation import moderate_image
 
@@ -490,10 +492,11 @@ async def _video(job: dict, request: dict) -> None:
             raise ProviderError("Un média de référence n’existe pas dans cet espace.", "failed")
         if item["mime_type"].startswith("image/"):
             await moderate_image(read_media(item), item["mime_type"])
-    if request.get("mask_media_id"):
-        mask_item = media_for_owner(job["user_id"], request["mask_media_id"])
-        if not mask_item or not mask_item["mime_type"].startswith("image/"):
-            raise ProviderError("Le masque doit être une image importée dans cet espace.", "failed")
+    for mask_id in (request.get("mask_media_id"), request.get("dynamic_mask_media_id"), request.get("static_mask_media_id")):
+        if mask_id:
+            mask_item = media_for_owner(job["user_id"], mask_id)
+            if not mask_item or not mask_item["mime_type"].startswith("image/"):
+                raise ProviderError("Chaque masque doit être une image importée dans cet espace.", "failed")
 
     # One safe retry is allowed only for an explicit HTTP 429 rejection. A timeout,
     # server error or accepted remote task is never replayed automatically.

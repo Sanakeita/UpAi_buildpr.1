@@ -146,7 +146,13 @@ async def assemble(clips: list[dict], output: Path, *, width: int = 1920, height
 
     command = [settings.ffmpeg_path, "-hide_banner", "-y"]
     for clip in clips:
-        command += ["-i", str(Path(clip["path"]).resolve())]
+        path = Path(clip["path"]).resolve()
+        mime = clip.get("mime_type") or mimetypes.guess_type(path.name)[0]
+        still_image = mime in {"image/jpeg", "image/png", "image/bmp", "image/tiff"}
+        if clip["track"] == "video" and still_image:
+            command += ["-loop", "1", "-framerate", str(fps), "-i", str(path)]
+        else:
+            command += ["-i", str(path)]
     if watermark_logo:
         command += ["-loop", "1", "-i", str(watermark_logo.resolve())]
     filters = [f"color=c=black:s={width}x{height}:r={fps}:d={total:.3f}[base0]"]

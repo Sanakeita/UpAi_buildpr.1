@@ -10,6 +10,11 @@ VisualStyle = Literal["realistic", "cinematic", "animation", "3d", "drawing"]
 ColorPalette = Literal["neutral", "warm", "cool", "monochrome", "high-contrast"]
 
 
+class MotionTrajectoryPoint(BaseModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+
+
 class GenerationRequest(BaseModel):
     request_key: str = Field(min_length=8, max_length=80)
     mode: Mode
@@ -39,6 +44,11 @@ class GenerationRequest(BaseModel):
     body_control: bool = False
     mask_media_id: str | None = None
     mask_mode: Literal["insert", "remove", "remove_static"] | None = None
+    dynamic_mask_media_id: str | None = None
+    static_mask_media_id: str | None = None
+    motion_trajectory: list[MotionTrajectoryPoint] = Field(default_factory=list, max_length=77)
+    motion_source_width: int | None = Field(default=None, ge=1, le=12000)
+    motion_source_height: int | None = Field(default=None, ge=1, le=12000)
     reference_media_ids: list[str] = Field(default_factory=list, max_length=15)
     project_id: str | None = None
 
@@ -76,6 +86,26 @@ class GenerationRequest(BaseModel):
             raise ValueError("Choisissez le comportement du masque Veo.")
         if (self.mask_media_id or self.mask_mode) and not (self.provider == "veo" and self.mode == "video-edit"):
             raise ValueError("Le masque vidéo est uniquement pris en charge par l’édition Veo.")
+        motion_mask = bool(self.dynamic_mask_media_id or self.static_mask_media_id or self.motion_trajectory)
+        if motion_mask:
+            if self.provider != "kling" or self.mode != "image-to-video":
+                raise ValueError("Le pinceau de mouvement est réservé au mode image vers vidéo de Kling.")
+            if self.duration != 5:
+                raise ValueError("Le pinceau de mouvement Kling exige un clip de 5 secondes.")
+            if self.resolution == "4k":
+                raise ValueError("Le pinceau Kling V1 prend en charge les sorties 720p et 1080p.")
+            if self.end_media_id or self.reference_media_ids:
+                raise ValueError("Le pinceau Kling ne peut pas être combiné à une image de fin ou aux références.")
+            if not (self.dynamic_mask_media_id or self.static_mask_media_id):
+                raise ValueError("Ajoutez un masque dynamique ou fixe.")
+            if self.dynamic_mask_media_id and len(self.motion_trajectory) < 2:
+                raise ValueError("Tracez une trajectoire d’au moins deux points pour un masque dynamique.")
+            if not self.dynamic_mask_media_id and self.motion_trajectory:
+                raise ValueError("La trajectoire doit être associée à un masque dynamique.")
+            if self.motion_source_width is None or self.motion_source_height is None:
+                raise ValueError("Les dimensions de l’image de départ sont requises pour le masque.")
+        elif self.motion_source_width is not None or self.motion_source_height is not None:
+            raise ValueError("Les dimensions source sont réservées au pinceau de mouvement Kling.")
         if self.mode == "references" and not self.reference_media_ids:
             raise ValueError("Ajoutez au moins une référence.")
         return self

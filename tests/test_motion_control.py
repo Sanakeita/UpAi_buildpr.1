@@ -44,5 +44,49 @@ class MotionControlRequestTests(unittest.TestCase):
             self.assertEqual(_video_cost(request, source_duration_seconds=11), 30)
 
 
+class MotionBrushRequestTests(unittest.TestCase):
+    def request(self, **overrides):
+        request = {
+            "request_key": "motion-brush-test",
+            "mode": "image-to-video",
+            "provider": "kling",
+            "prompt": "A paper boat crosses the pond",
+            "duration": 5,
+            "start_media_id": "source-image-id",
+            "dynamic_mask_media_id": "dynamic-mask-id",
+            "motion_trajectory": [{"x": 0.1, "y": 0.8}, {"x": 0.8, "y": 0.2}],
+            "motion_source_width": 1000,
+            "motion_source_height": 600,
+        }
+        request.update(overrides)
+        return request
+
+    def test_dynamic_motion_brush_validates_and_keeps_normalized_path(self):
+        request = GenerationRequest.model_validate(self.request())
+        self.assertEqual(request.motion_trajectory[1].x, 0.8)
+
+    def test_motion_brush_requires_five_seconds_and_trajectory(self):
+        with self.assertRaises(ValidationError):
+            GenerationRequest.model_validate(self.request(duration=10))
+        with self.assertRaises(ValidationError):
+            GenerationRequest.model_validate(self.request(resolution="4k"))
+        with self.assertRaises(ValidationError):
+            GenerationRequest.model_validate(self.request(motion_trajectory=[{"x": 0.1, "y": 0.8}]))
+
+    def test_motion_brush_rejects_other_provider_and_reference_modes(self):
+        with self.assertRaises(ValidationError):
+            GenerationRequest.model_validate(self.request(provider="runway"))
+        with self.assertRaises(ValidationError):
+            GenerationRequest.model_validate(self.request(reference_media_ids=["reference-id"]))
+
+    def test_static_brush_does_not_require_trajectory(self):
+        request = GenerationRequest.model_validate(self.request(
+            dynamic_mask_media_id=None,
+            static_mask_media_id="static-mask-id",
+            motion_trajectory=[],
+        ))
+        self.assertEqual(request.static_mask_media_id, "static-mask-id")
+
+
 if __name__ == "__main__":
     unittest.main()

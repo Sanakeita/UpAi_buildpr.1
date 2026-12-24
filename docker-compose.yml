@@ -1,6 +1,9 @@
 services:
   voicestudio:
-    image: ghcr.io/debpalash/voicestudio:0.6.2-beta.1
+    image: upai/voicestudio:0.6.2-beta.1
+    build:
+      context: ./vendor/voicestudio-source
+      dockerfile: deploy/Dockerfile
     container_name: upai-voicestudio
     profiles: [audio]
     ports:

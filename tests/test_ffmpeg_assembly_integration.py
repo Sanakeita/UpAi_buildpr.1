@@ -72,6 +72,35 @@ class FFmpegAssemblyIntegrationTests(unittest.TestCase):
             self.assertTrue({'video', 'audio'}.issubset(stream_types))
             self.assertGreater(result.stat().st_size, 0)
 
+    def test_still_image_track_remains_visible_for_the_clip_duration(self):
+        with tempfile.TemporaryDirectory(prefix='upai-still-test-') as raw:
+            work = Path(raw)
+            image = work / 'red.png'
+            output = work / 'still.mp4'
+            subprocess.run(
+                [FFMPEG, '-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi',
+                 '-i', 'color=c=red:s=320x180', '-frames:v', '1', str(image)],
+                check=True,
+            )
+            result = asyncio.run(assemble(
+                [{'path': image, 'mime_type': 'image/png', 'track': 'video',
+                  'start': 0, 'duration': 2, 'offset': 0, 'volume': 1,
+                  'transition': 'cut'}],
+                output, width=320, height=180, fps=24,
+                bitrate='1M', export_format='mp4',
+            ))
+            duration = asyncio.run(probe_video_duration(result.read_bytes(), result.name))
+            frame = subprocess.run(
+                [FFMPEG, '-hide_banner', '-loglevel', 'error', '-ss', '1.5', '-i', str(result),
+                 '-frames:v', '1', '-vf', 'scale=1:1:flags=neighbor', '-pix_fmt', 'rgb24',
+                 '-f', 'rawvideo', 'pipe:1'],
+                check=True, capture_output=True,
+            ).stdout
+            self.assertLess(abs(duration - 2), 0.15)
+            self.assertEqual(len(frame), 3)
+            self.assertGreater(frame[0], frame[1] + 80)
+            self.assertGreater(frame[0], frame[2] + 80)
+
 
     @staticmethod
     def _make_source(work: Path) -> Path:

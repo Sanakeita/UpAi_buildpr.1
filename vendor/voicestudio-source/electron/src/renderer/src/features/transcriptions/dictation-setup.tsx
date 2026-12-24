@@ -1,0 +1,272 @@
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { CheckIcon, DownloadIcon } from 'lucide-react';
+// @ts-expect-error Shared JSX component has no TypeScript declarations.
+import SearchableSelect from '@shared/components/SearchableSelect.jsx';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { AgentFixButton } from '@/components/agent-fix-button';
+import { InstallProgress } from '@/components/model-install-progress';
+import { useModelInstall } from '@/hooks/use-model-install';
+import { apiJson, describeError } from '@/lib/api/client';
+import { fmtBytes } from '@shared/components/settings/models/format';
+
+interface DictationModel {
+  id: string;
+  repo_id: string;
+  label: string;
+  tag: 'offline' | 'streaming';
+  recommended: boolean;
+  size_gb: number;
+  languages?: string;
+  installed: boolean;
+}
+
+interface DictationCatalogue {
+  models: DictationModel[];
+  engine_available: boolean;
+  can_import?: boolean;
+}
+
+export function DictationSetup({
+  onReady,
+  compact,
+  currentId,
+  onPending,
+  ready,
+  disabled,
+}: {
+  onReady: () => void;
+  compact?: boolean;
+  currentId?: string;
+  onPending?: (pending: boolean) => void;
+  ready?: boolean;
+  disabled?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const [picked, setPicked] = useState('');
+  const [activating, setActivating] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const client = useQueryClient();
+  const [failed, setFailed] = useState<string | null>(null);
+  const catalogue = useQuery({
+    queryKey: ['dictation-setup-models'],
+    queryFn: () => apiJson<DictationCatalogue>('/dictation/models'),
+  });
+  const refresh = () =>
+    Promise.all(
+      [
+        'dictation-setup-models',
+        'transcription-readiness',
+        'settings-dictation',
+        'sidebar-dictation',
+        'model-catalogue',
+      ].map((key) => client.invalidateQueries({ queryKey: [key] })),
+    )
+      .then(onReady)
+      .catch((error) => setFailed(describeError(error)));
+  const install = useModelInstall(undefined, {
+    onReady: () => void refresh(),
+  });
+  const models = Array.isArray(catalogue.data?.models) ? catalogue.data.models : [];
+  const activeModel = models.find((model) => model.repo_id === install.repoId);
+  const installing = install.active;
+
+  const primary =
+    models.find((m) => m.id === picked) ??
+    models.find((m) => m.id === currentId) ??
+    models.find((m) => m.installed) ??
+    models.find((m) => m.recommended) ??
+    models[0];
+  const pending = activating || importing || installing || Boolean(picked && primary?.id !== currentId);
+  useEffect(() => {
+    onPending?.(pending);
+    return () => onPending?.(false);
+  }, [pending, onPending]);
+  const describe = (model: DictationModel) => {
+    const lang = model.languages ?? '';
+    const languages = /^\d+$/.test(lang)
+      ? t('exportModal.languages') + ' · ' + lang
+      : /^[a-z]{2}(-[A-Z]{2})?$/.test(lang)
+        ? new Intl.DisplayNames([i18n.language], { type: 'language' }).of(lang)
+        : lang;
+    const feature = ['asr-qwen-06', 'asr-whisper-turbo'].includes(model.id)
+      ? t('voicePanel.vocabulary_label')
+      : ['asr-parakeet-v3', 'asr-cohere-2'].includes(model.id)
+        ? t('bootstrap.auto_detect')
+        : model.id === 'asr-nemotron-35'
+          ? t('transcriptions.capture')
+          : '';
+    return [
+      languages,
+      feature,
+      model.installed ? t('asr_missing.installed') : fmtBytes(model.size_gb * 1024 ** 3),
+    ]
+      .filter(Boolean)
+      .join('  ·  ');
+  };
+  const importFile = async (file: File) => {
+    setImporting(true);
+    setFailed(null);
+    try {
+      const result = await apiJson<{ id: string }>('/dictation/import', {
+        method: 'POST',
+        body: file,
+      });
+      setPicked(result.id);
+      await catalogue.refetch();
+    } catch (error) {
+      setFailed(describeError(error));
+    } finally {
+      setImporting(false);
+    }
+  };
+  const pick = (id: string) => {
+    if (id !== 'import') {
+      setPicked(id);
+      setFailed(null);
+      return;
+    }
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.gguf';
+    input.onchange = () => {
+      if (input.files?.[0]) void importFile(input.files[0]);
+    };
+    input.click();
+  };
+  const activate = async (model: DictationModel) => {
+    setFailed(null);
+    setActivating(true);
+    try {
+      await apiJson('/dictation/prefs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model_id: model.id, enabled: true }),
+      });
+      // The download outlives this page, so persist the choice before starting it.
+      if (!model.installed) await install.start(model.repo_id);
+      await refresh();
+      setPicked('');
+    } catch (error) {
+      setFailed(describeError(error));
+    } finally {
+      setActivating(false);
+    }
+  };
+
+  if (catalogue.isPending) {
+    return (
+      <div
+        role="status"
+        className="border-b border-border/50 px-6 py-4 text-sm text-muted-foreground"
+      >
+        {t('preferences.loading')}
+      </div>
+    );
+  }
+
+  if (catalogue.isError || !catalogue.data?.engine_available || !primary) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 border-b border-border/50 px-6 py-4 text-sm">
+        <span>{t('asr_missing.message')}</span>
+        <Link
+          to="/settings/models/$family"
+          params={{ family: 'dictation' }}
+          className={buttonVariants({ size: 'sm' })}
+        >
+          {t('modelSettings.models')}
+        </Link>
+        <AgentFixButton request="Restore local dictation readiness. Diagnose the unavailable model catalogue or runtime, then install and activate the best supported dictation model through VoiceStudio's supported setup interfaces." />
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full min-w-0 space-y-3 text-start">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-[min(12rem,100%)] flex-1">
+          <SearchableSelect
+            menuPortal
+            ariaLabel={t('sidebarTools.modelLabel')}
+            value={primary.id}
+            onChange={pick}
+            buttonClassName={
+              compact && primary.installed && !importing
+                ? 'rounded-lg border border-border bg-muted/20 px-3 h-8 hover:bg-muted/60'
+                : 'rounded-xl border border-border bg-muted/30 px-4 py-3 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-primary'
+            }
+            disabled={activating || installing || importing || disabled}
+            options={[
+              ...models.map((model) => ({
+                value: model.id,
+                label: model.label,
+                detail: describe(model),
+              })),
+              ...(catalogue.data.can_import
+                ? [{ value: 'import', label: t('asr_missing.add_file'), detail: 'GGUF' }]
+                : []),
+            ]}
+            renderValue={() => (
+              <span className="flex min-w-0 flex-col gap-1">
+                <span title={primary.label} className="truncate text-sm font-medium">
+                  {primary.label}
+                </span>
+                {(!compact || importing || !primary.installed) && (
+                  <span className="whitespace-normal text-xs font-normal text-muted-foreground">
+                    {importing ? t('preferences.loading') : describe(primary)}
+                  </span>
+                )}
+              </span>
+            )}
+            renderOption={(option: { label: string; detail: string }) => (
+              <span className="flex min-w-0 flex-col gap-0.5 py-1 [overflow-wrap:anywhere]">
+                <span>{option.label}</span>
+                <span className="whitespace-normal text-xs text-muted-foreground">
+                  {option.detail}
+                </span>
+              </span>
+            )}
+          />
+        </div>
+        {!installing && !importing && !(ready && primary.id === currentId && primary.installed) && (
+          <Button
+            disabled={activating || disabled}
+            onClick={() => void activate(primary)}
+          >
+            {primary.installed ? <CheckIcon /> : <DownloadIcon />}
+            {t(primary.installed ? 'asr_missing.use' : 'asr_missing.download', {
+              label: primary.label,
+            })}
+          </Button>
+        )}
+      </div>
+      {install.view && install.view.stage !== 'ready' && (
+        <InstallProgress
+          view={install.view}
+          name={activeModel?.label}
+          busy={install.busy}
+          onCancel={() => void install.cancel()}
+          onRetry={() => void install.retry()}
+          onDismiss={install.view.stage === 'failed' ? install.dismiss : undefined}
+        />
+      )}
+      {install.view?.stage === 'failed' && !install.view.problem && (
+        <AgentFixButton
+          request={`Restore local dictation readiness after the selected model install failed: ${install.view.detail ?? install.view.reason ?? ''}`}
+        />
+      )}
+      {failed && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-destructive">
+          <span className="min-w-0 flex-1">
+            {t('asr_missing.install_failed', { message: failed })}
+          </span>
+          <AgentFixButton
+            request={`Restore local dictation readiness after the selected model install failed: ${failed}`}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

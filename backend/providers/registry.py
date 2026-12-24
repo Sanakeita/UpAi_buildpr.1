@@ -29,8 +29,14 @@ def capabilities() -> dict:
         }
         return {"configured": any(mode_configured.values()), "mode_configured": mode_configured, **provider_class.capabilities}
 
+    kling = provider_entry(KlingProvider, bool(settings.kling_api_key))
+    kling["movement_mask"] = bool(settings.kling_api_key and media_ready and settings.kling_image_model == "kling-v1")
+    kling["movement_mask_duration"] = 5
+    if kling["movement_mask"]:
+        kling.setdefault("mode_parameter_support", {})["image-to-video"] = {"seed": False}
+
     return {
-        "kling": provider_entry(KlingProvider, bool(settings.kling_api_key)),
+        "kling": kling,
         "runway": {"configured": any(runway_modes.values()), "mode_configured": runway_modes, "mode_quality_configured": runway_quality_modes, **RunwayProvider.capabilities},
         "veo": provider_entry(VeoProvider, bool(settings.google_project_id and settings.google_output_uri)),
         "luma": provider_entry(LumaProvider, bool(settings.luma_api_key)),

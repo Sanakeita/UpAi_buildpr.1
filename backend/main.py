@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import parse_qs, urlparse
 from uuid import UUID
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,6 +25,7 @@ from starlette.background import BackgroundTask
 
 from . import credits
 from .auth import current_user
+from .memory import AssetIndexRequest, AssetSearchRequest, ReuseEvaluateRequest, evaluate_reuse, get_asset, index_asset, revoke_asset, search_assets
 from .config import ROOT, settings
 from .ffmpeg_assembly import assemble, probe_video_duration
 from .moderation import ModerationError, moderate_image, moderate_text, validate_upload
@@ -50,7 +52,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="UPAI Studio API", version="1.0.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True, allow_methods=["GET", "POST", "PUT", "PATCH"], allow_headers=["Authorization", "Content-Type", "Idempotency-Key"])
+app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "Idempotency-Key"])
 
 User = Annotated[str, Depends(current_user)]
 
@@ -106,6 +108,39 @@ async def quote_credit_pack(amount_usd: int = Query(ge=5, le=200)):
 @app.get("/api/providers")
 async def get_providers(_user_id: User):
     return capabilities()
+
+
+@app.post("/api/memory/assets")
+async def memory_index_asset(request: AssetIndexRequest, user_id: User):
+    try:
+        return index_asset(user_id, request)
+    except ValueError as exc:
+        raise HTTPException(403, str(exc)) from exc
+
+
+@app.post("/api/memory/search")
+async def memory_search(request: AssetSearchRequest, user_id: User):
+    return {"assets": search_assets(user_id, request)}
+
+
+@app.get("/api/memory/assets/{asset_id}")
+async def memory_get_asset(asset_id: UUID, user_id: User):
+    asset = get_asset(user_id, str(asset_id))
+    if not asset:
+        raise HTTPException(404, "Actif mémoire introuvable.")
+    return asset
+
+
+@app.post("/api/memory/reuse/evaluate")
+async def memory_evaluate(request: ReuseEvaluateRequest, user_id: User):
+    return evaluate_reuse(user_id, request)
+
+
+@app.delete("/api/memory/assets/{asset_id}")
+async def memory_revoke_asset(asset_id: UUID, user_id: User):
+    if not revoke_asset(user_id, str(asset_id)):
+        raise HTTPException(404, "Actif mémoire introuvable.")
+    return {"id": asset_id, "active": False, "rights_status": "revoked"}
 
 
 @app.post("/api/storyboard")
@@ -337,7 +372,7 @@ async def assemble_project(req: AssemblyRequest, user_id: User):
                 suffix = Path(item["file_name"]).suffix or ".bin"
                 source = Path(directory) / f"{index:03d}{suffix}"
                 source.write_bytes(read_media(item))
-                clips.append({**clip.model_dump(), "path": str(source)})
+                clips.append({**clip.model_dump(), "path": str(source), "mime_type": item["mime_type"]})
             target = Path(directory) / ("upai-export" + extension)
             await assemble(clips, target, width=req.width, height=req.height, fps=req.fps, bitrate=req.bitrate, export_format=req.format, watermark_logo=watermark_logo)
             duration_seconds = max(clip.start + clip.duration for clip in req.clips)
@@ -404,6 +439,17 @@ def _luma_generation_for_media(user_id: str, media_id: str) -> str:
 @app.post("/api/jobs")
 async def create_job(req: GenerationRequest, user_id: User, idempotency_key: str | None = Query(default=None)):
     _verify_project_owner(user_id, req.project_id)
+    if req.dynamic_mask_media_id or req.static_mask_media_id:
+        if not capabilities().get("kling", {}).get("movement_mask"):
+            raise HTTPException(503, "Configure KLING_IMAGE_MODEL=kling-v1 et les URL média signées pour utiliser le pinceau Kling.")
+        for mask_id in (req.dynamic_mask_media_id, req.static_mask_media_id):
+            if not mask_id:
+                continue
+            mask_item = media_for_owner(user_id, mask_id)
+            if not mask_item:
+                raise HTTPException(404, "Le masque est introuvable dans cet espace.")
+            if not mask_item["mime_type"].startswith("image/"):
+                raise HTTPException(400, "Le masque doit être une image.")
     source_duration_seconds = None
     if req.source_media_id:
         source_item = media_for_owner(user_id, req.source_media_id)

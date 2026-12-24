@@ -39,6 +39,7 @@ class Settings:
     video_credit_cost_per_5s: int | None = _optional_credit_cost("UPAI_VIDEO_CREDIT_COST_PER_5S")
     kling_api_key: str = os.getenv("KLING_API_KEY", "")
     kling_base_url: str = os.getenv("KLING_BASE_URL", "https://api-singapore.klingai.com").rstrip("/")
+    kling_image_model: str = os.getenv("KLING_IMAGE_MODEL", "kling-4.0").strip().lower()
     runway_api_key: str = os.getenv("RUNWAY_API_KEY", "")
     runway_base_url: str = os.getenv("RUNWAY_BASE_URL", "https://api.dev.runwayml.com/v1").rstrip("/")
     runway_version: str = os.getenv("RUNWAY_API_VERSION", "2024-11-06")

@@ -80,14 +80,14 @@ def transaction() -> Iterator[CloudConnection]:
 
 def initialize() -> None:
     with closing(connect()) as db:
-        required = db.execute("SELECT to_regclass('upai_backend.jobs') AS jobs, to_regclass('upai_backend.media') AS media, to_regclass('upai_backend.voice_profiles') AS voice_profiles").fetchone()
+        required = db.execute("SELECT to_regclass('upai_backend.jobs') AS jobs, to_regclass('upai_backend.media') AS media, to_regclass('upai_backend.voice_profiles') AS voice_profiles, to_regclass('upai_backend.memory_assets') AS memory_assets").fetchone()
         wallet = db.execute("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='credit_wallets' AND column_name='daily_balance') AS ready").fetchone()
         profile_provider = db.execute("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='upai_backend' AND table_name='voice_profiles' AND column_name='provider') AS ready").fetchone()
         media_duration = db.execute("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='upai_backend' AND table_name='media' AND column_name='duration_seconds') AS ready").fetchone()
         worker_claim = db.execute("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='upai_backend' AND table_name='jobs' AND column_name='worker_claim_token') AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='upai_backend' AND table_name='jobs' AND column_name='worker_claim_until') AS ready").fetchone()
         bucket = db.execute("SELECT public FROM storage.buckets WHERE id=?", (settings.media_bucket,)).fetchone()
-    if not required or not required["jobs"] or not required["media"] or not required["voice_profiles"] or not wallet or not wallet["ready"] or not profile_provider or not profile_provider["ready"] or not media_duration or not media_duration["ready"] or not worker_claim or not worker_claim["ready"]:
-        raise RuntimeError("Les migrations Cloud UPAI 0000 à 0011 doivent être appliquées avant le lancement.")
+    if not required or not required["jobs"] or not required["media"] or not required["voice_profiles"] or not required["memory_assets"] or not wallet or not wallet["ready"] or not profile_provider or not profile_provider["ready"] or not media_duration or not media_duration["ready"] or not worker_claim or not worker_claim["ready"]:
+        raise RuntimeError("Les migrations Cloud UPAI 0000 à 0012 doivent être appliquées avant le lancement.")
     if not bucket or bucket["public"]:
         raise RuntimeError("Le bucket upai-media doit exister et rester privé.")
 
