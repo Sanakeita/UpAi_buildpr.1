@@ -72,6 +72,36 @@
   .mask-painter{display:grid;gap:10px;margin-top:12px}.mask-painter-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.mask-painter-tools input[type=range]{min-width:120px;max-width:220px}.mask-canvas-frame{position:relative;max-width:100%;overflow:hidden;background:#101214}.mask-canvas-frame canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#mask-paint{touch-action:none}#mask-trajectory{pointer-events:none}
   
     .admin-summary,.admin-toolbar,.admin-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.admin-summary{justify-content:space-between;margin:16px 0;font-weight:600}.admin-toolbar{margin:12px 0 20px}.admin-user-row{align-items:center;justify-content:space-between;gap:14px}.admin-user-identity{display:grid;gap:5px;min-width:220px;flex:1}.admin-controls input{width:130px;max-width:100%}.admin-toolbar button:disabled,.admin-controls button:disabled{opacity:.55;cursor:not-allowed}
+    /* Landing refresh: rounded media frames and calmer chapter rhythm. */
+    .landing-head{max-width:1600px;margin:0 auto;padding-inline:clamp(20px,5vw,76px)}
+    .intro{max-width:1600px;margin:0 auto;gap:clamp(24px,4vw,64px);padding:0 clamp(20px,5vw,76px) 34px;min-height:min(760px,calc(100svh - 73px))}
+    .intro-copy{padding-right:clamp(0px,2vw,34px)}
+    .intro-copy h1{max-width:7ch;line-height:.88;letter-spacing:-.035em}
+    .intro-copy p{max-width:35ch}
+    .intro-visual{min-height:clamp(360px,64vh,680px);margin:20px 0;border-radius:28px}
+    .intro-visual img{object-position:center 45%}
+    .image-caption{left:16px;bottom:16px;border-radius:8px;padding:10px 14px}
+    .action{border-radius:10px;transition:background-color .16s ease}
+    .story{overflow:hidden;border-radius:30px 30px 0 0;background:#171b1b}
+    .story-inner{max-width:1600px;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:clamp(20px,3vw,48px);padding:0 clamp(20px,3vw,48px)}
+    .story-photo-wrap{height:100svh;padding:clamp(24px,5vh,64px) 0;display:flex;flex-direction:column;justify-content:center}
+    .story-photo{height:min(82svh,820px);border-radius:24px;object-position:var(--image-position,50% 50%)}
+    .story-photo-credit{right:14px;bottom:calc(clamp(24px,5vh,64px) + 14px);border-radius:7px}
+    .story-copy article{min-height:86svh;justify-content:center;padding:10vh clamp(18px,4vw,56px)}
+    .story-copy h2{max-width:11ch;margin:12px 0 10px;font-size:clamp(38px,4.6vw,64px)}
+    .story-copy p{max-width:36ch;font-size:15px;line-height:1.75}
+    .story-index{display:block;color:#e49a8e}
+    .story-inline-visual{margin:0 0 24px;border-radius:16px;overflow:hidden}
+    .story-inline-image{display:block;width:100%;height:clamp(150px,22vh,240px);object-fit:cover}
+    .story-inline-visual figcaption{padding:8px 12px}
+    .credits-band{max-width:1500px;margin:auto;padding:clamp(72px,11vh,140px) clamp(22px,8vw,120px);gap:clamp(30px,8vw,110px)}
+    .credits-band h2{max-width:11ch}
+    .credit-math{gap:14px}
+    .credit-math select,.field input,.field select,.field textarea,.settings-grid input,.settings-grid select,.settings-grid textarea{border-radius:10px}
+    .auth-panel{border-radius:18px;border-top-width:4px}
+    .auth-panel .action{border-radius:10px}
+    @media(max-width:850px){.intro{gap:12px;padding-bottom:22px}.intro-copy h1{max-width:10ch}.intro-visual{min-height:45svh;max-height:620px;border-radius:20px}.story{border-radius:22px 22px 0 0}.story-inner{gap:0;padding:0}.story-photo-wrap{height:34svh;min-height:240px;padding:0}.story-photo{height:100%;border-radius:0}.story-photo-credit{right:14px;bottom:14px}.story-copy article{min-height:62svh;padding:8vh 8vw}.story-inline-image{height:clamp(150px,24vh,260px);border-radius:0}.story-inline-visual{border-radius:14px}}
+    @media(max-width:520px){.intro{gap:4px;padding-inline:16px}.intro-copy h1{font-size:clamp(52px,16vw,74px)}.intro-visual{min-height:38svh;border-radius:16px}.story-copy article{min-height:58svh;padding:7vh 20px}.story-inline-image{height:190px}.credits-band{padding:70px 20px}.credit-math{gap:10px}.auth-panel{padding:22px}}
   </style>
 </head>
 <body>
@@ -90,7 +120,7 @@
           <p data-i18n="landingText">Préparez des plans vidéo, les voix et la musique d’un projet au même endroit. Gardez les prompts, références et versions avec le montage.</p>
           <button class="action" id="enter-studio" data-i18n="openStudio">Ouvrir l’atelier</button>
         </div>
-        <figure class="intro-visual"><img src="/assets/scene.jpg" alt="Scène nocturne urbaine avec un personnage face à la ville"><figcaption class="image-caption" data-i18n="sceneCaption">Image de scène</figcaption></figure>
+        <figure class="intro-visual"><img src="/assets/story/i9.jpg" alt="Rue et immeubles éclairés dans une ville de nuit"><figcaption class="image-caption" data-i18n="sceneCaption">Image de scène</figcaption></figure>
       </section>
       <section class="story" id="atelier" aria-label="Récit de création">
         <div class="story-inner">
