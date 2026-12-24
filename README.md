@@ -2,6 +2,8 @@
 
 Studio vidéo avec une interface autonome `index.html` et une API FastAPI. Les fonctions qui demandent un fournisseur restent indisponibles tant que leur service et leur clé ne sont pas configurés.
 
+Pour reprendre le travail, consulter [HANDOFF.md](HANDOFF.md) pour l’état, les vérifications, les limites connues et les prochaines étapes.
+
 ## Installation
 
 Prérequis : Python 3.11+, FFmpeg, FFprobe et un projet Supabase. Docker Compose v2 est requis pour VoiceStudio.
